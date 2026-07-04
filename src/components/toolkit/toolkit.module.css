@@ -1,0 +1,32 @@
+.toolkit {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  width: fit-content;
+}
+
+.toolkitelement{
+    border-radius:5px;
+    padding:10px;
+    margin:5px;
+}
+.toolkitelement:hover{
+    background-color:rgb(0, 0, 0, 0.1);
+    cursor:pointer;
+}
+.active{
+    background-color:rgb(135, 206, 235);
+
+   
+}
+.active:hover{
+    background-color:rgb(135, 206, 235);
+    cursor:pointer;
+}

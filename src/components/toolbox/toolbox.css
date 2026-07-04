@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@utility container1 {
+  @apply absolute top-1/2 left-5 text-sm border border-gray-400;
+  transform: translateY(-50%);
+  box-shadow: 1px 0 10px rgba(0, 0, 0, 0.2);
+  width: fit-content;
+  position:fixed;
+
+}
+
+@utility selectOptionContainer {
+  @apply mb-6 px-4 last:mb-0 first:pt-5 last:pb-5;
+    width: fit-content;
+
+}
+
+@utility toolBoxLabel {
+  @apply block mb-1;
+}
+
+@utility colorsContainer {
+  @apply flex flex-wrap items-center;
+}
+
+@utility colorBox {
+  @apply inline-block w-5 h-5 rounded mr-1 last:mr-0;
+  padding: 3px;
+  margin:3px;
+}
+@utility colorboxactive{
+border:2px solid black;
+}
+@utility colorPicker {
+  @apply inline-block w-10 h-10 rounded mr-1 last:mr-0;
+  padding: 2px;
+  margin:1px;
+  border:1px solid black;
+  
+
+}
+@utility colorpicker1{
+@apply inline-block w-5 h-5 rounded mr-1 last:mr-0;
+  padding: 1px;
+  margin:3px;
+
+}
+
+
+.colorpicker1 svg {
+  width: 100%;
+  height: 100%;
+}
+
+.colorPicker svg {
+  width: 100%;
+  height: 100%;
+}
