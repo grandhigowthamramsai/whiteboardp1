@@ -9,6 +9,8 @@ const postroute=require('./routes/postroutes');
 const userroute=require('./routes/userroutes');
 const canvasroute=require('./routes/canvasroutes');
 const authchecker = require('./middleware/authmiddleware');
+const dns = require('node:dns');
+dns.setServers(['8.8.8.8', '1.1.1.1']);
 
 
 connecttodatabase();
