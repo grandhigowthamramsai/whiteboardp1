@@ -8,11 +8,17 @@ import constants from "../constfloder/const";
 import BroadContext from '../store/broad-context';
 import { useContext } from 'react';
 import './index.css'
-
+const seedFromId = (id) => {
+  let hash = 0
+  for (let i = 0; i < String(id).length; i++) {
+    hash = (hash * 31 + String(id).charCodeAt(i)) | 0
+  }
+  return Math.abs(hash) + 1
+}
 const createElement = (id, x1, y1, x2, y2, type,toolbox) => {
 let roughElement;
 let options={
-seed:id+1,
+seed:seedFromId(id),
 }
 if (Object.values(constants.fill).includes(type)) {
   options.fill = toolbox[type].fill ;
@@ -68,6 +74,8 @@ else if(type=="brush"){
     }
     const brushelement={
         id,
+        type,
+        toolbox,
         points,
         path,
         stroke,
@@ -84,6 +92,8 @@ let stroke=toolbox[type]?.stroke;
     }
     const textelement={
         id,
+        type,
+        toolbox,
         text,
         x1,
         y1, 
@@ -100,8 +110,9 @@ let stroke=toolbox[type]?.stroke;
         y1: y1,
         x2: x2,
         y2: y2,
-        roughElement: roughElement,
-       
+         type,
+    toolbox,
+       roughElement: roughElement,
             }  
             return newelement;
          }

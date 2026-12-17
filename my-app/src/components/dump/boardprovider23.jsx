@@ -1,17 +1,54 @@
-import BroadContext from "./broad-context.jsx";
+import BroadContext from "../store/broad-context.jsx";
 import { getStroke } from "perfect-freehand";
-import  React, { useCallback, useReducer, useState } from "react";
+import  React, { useCallback, useEffect, useReducer, useRef } from "react";
 import createElement from "../utils/newelement.jsx";
-import toolboxContext from "./toolbox-context.jsx";
+import toolboxContext from "../store/toolbox-context.jsx";
 import { getSvgPathFromStroke } from "../utils/newelement.jsx";
 import { nearestpoint } from "../utils/newelement.jsx";
+import { v4 as uuidv4 } from 'uuid';
+import * as Y from 'yjs';
+import {getYDoc} from '../store/broad-context.jsx';
 
 export const initialboardstate = {
     activeTool: "none",
-    elements: [],
+    elements: getYDoc().getArray("elements"),
     history:[[]],
 index:0,
     actionnow: "none",
+};
+
+const initializeBoardState = (ydoc) => ({
+    ...initialboardstate,
+    elements: ydoc.getArray("elements"),
+});
+
+const serializeElement = (element) => {
+    const serializable = { ...element };
+    delete serializable.roughElement;
+    delete serializable.path;
+    return serializable;
+};
+
+const hydrateElement = (element) => {
+    if (element.type === "brush") {
+        const pathdata = getSvgPathFromStroke(getStroke(element.points));
+        return { ...element, path: new Path2D(pathdata) };
+    }
+
+    if (element.type === "text") {
+        return element;
+    }
+
+    const recreated = createElement(
+        element.id,
+        element.x1,
+        element.y1,
+        element.x2,
+        element.y2,
+        element.type,
+        element.toolbox
+    );
+    return { ...element, roughElement: recreated.roughElement };
 };
 
 export const boardreducer = (state, action) => {
@@ -20,7 +57,8 @@ export const boardreducer = (state, action) => {
             return { ...state, activeTool: action.payload};}
         case "ADD_ELEMENT":{
             if(state.activeTool!=="none"){
-            const newElement = createElement(state.elements.length+1, action.payload.x, action.payload.y, action.payload.x, action.payload.y, state.activeTool,action.payload.toolbox1);
+                const id=uuidv4();
+            const newElement = createElement(id, action.payload.x, action.payload.y, action.payload.x, action.payload.y, state.activeTool,action.payload.toolbox1);
             const previouselements=[...state.elements];
             if(state.activeTool==="text"){
                 return { ...state, actionnow: "writing", elements: [...previouselements , newElement] }; }
@@ -28,13 +66,14 @@ export const boardreducer = (state, action) => {
             return { ...state, actionnow: "drawing", elements: [...previouselements , newElement] }; }
             else{
                  return { ...state, actionnow: "erasing" }; }}
+                return state;
                 }
         case "UPDATE_ELEMENT":{
             if(state.activeTool!=="none"&&state.activeTool!=="brush"){
            const newelements=[...state.elements];
             const index=newelements.length-1;
-            const {x1,y1}=newelements[index];
-            const updatedElement = createElement(index, x1, y1, action.payload.x, action.payload.y, state.activeTool,action.payload.toolbox1);
+            const {x1,y1,id}=newelements[index];
+            const updatedElement = createElement(id, x1, y1, action.payload.x, action.payload.y, state.activeTool,action.payload.toolbox1);
             newelements[index] = updatedElement;
             return { ...state, elements: newelements }; }
            else if(state.activeTool==="brush"){
@@ -93,12 +132,75 @@ if(newelements.length !== state.elements.length) {
             return {...state,elements:newelements,index:newindex}
             }  
         return state;}
+            case "GETDATA":{
+               console.log(action.payload.elements);
+
+            const newelements=[...action.payload.elements];
+            const newhistory=[[]];
+            newhistory[0].push([...newelements]);
+             return {...state,history:newhistory,elements:newelements};
+    }
         default:
             return state;
     }
+
 }
-const BoardProvider = ({children}) => {
-const [boardstate, setBoardState] = useReducer(boardreducer, initialboardstate);
+const BoardProvider = ({children,ydoc}) => {
+const canvasDoc = getYDoc(ydoc);
+const [boardstate, setBoardState] = useReducer(boardreducer, canvasDoc, initializeBoardState);
+const sharedElements = canvasDoc.getArray("elements");
+const localUpdateOrigin = useRef({});
+
+    useEffect(() => {
+        const handleSharedElementsChange = (event) => {
+            if (event.transaction.origin === localUpdateOrigin.current) return;
+
+            const elements = sharedElements.toArray().map(hydrateElement);
+            setBoardState({ type: "GETDATA", payload: { elements } });
+        };
+
+        sharedElements.observe(handleSharedElementsChange);
+        return () => sharedElements.unobserve(handleSharedElementsChange);
+    }, [sharedElements]);
+
+    useEffect(() => {
+        if (boardstate.elements === sharedElements) return;
+
+        const elements = boardstate.elements.map(serializeElement);
+        const currentElements = sharedElements.toArray();
+        let prefixLength = 0;
+        while (
+            prefixLength < elements.length &&
+            prefixLength < currentElements.length &&
+            JSON.stringify(elements[prefixLength]) === JSON.stringify(currentElements[prefixLength])
+        ) {
+            prefixLength += 1;
+        }
+
+        let suffixLength = 0;
+        while (
+            suffixLength < elements.length - prefixLength &&
+            suffixLength < currentElements.length - prefixLength &&
+            JSON.stringify(elements[elements.length - suffixLength - 1]) ===
+                JSON.stringify(currentElements[currentElements.length - suffixLength - 1])
+        ) {
+            suffixLength += 1;
+        }
+
+        const deleteCount = currentElements.length - prefixLength - suffixLength;
+        const insertedElements = elements.slice(prefixLength, elements.length - suffixLength);
+        if (deleteCount === 0 && insertedElements.length === 0) return;
+
+        sharedElements.doc.transact(() => {
+            if (deleteCount > 0) {
+                sharedElements.delete(prefixLength, deleteCount);
+            }
+            if (insertedElements.length > 0) {
+                sharedElements.insert(prefixLength, insertedElements);
+            }
+        }, localUpdateOrigin.current);
+    }, [boardstate.elements, sharedElements]);
+
     const handleToolChange = (tool) => {
         setBoardState({ type: "CHANGE_TOOL", payload: tool });
     }
@@ -136,6 +238,10 @@ setBoardState({type: "Erase_Element", payload: { x: clientX, y: clientY,toolbox1
     }
     const undohandler =useCallback(() => {
             setBoardState({type: "UNDO"});  })
+            const getdatahandler=(elements)=>{
+                setBoardState({type:"GETDATA",payload:{elements:elements}});
+
+            }
 
             const redohandler = useCallback(() => {
             setBoardState({type: "REDO"});  })
@@ -161,6 +267,7 @@ anchor.click();
       undohandler,
       redohandler,
       downloadhandler,
+      getdatahandler,
     };
     
     return (
