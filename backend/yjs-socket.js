@@ -6,6 +6,10 @@ require("dotenv").config();
 const dns = require('node:dns');
 const canvas = require('./models/canvasmodel');
  const jwt = require('jsonwebtoken');
+dns.setServers([
+  '49.205.72.130',
+  '183.82.243.66'
+]);
 
 async function authchecker(token) {
   try {
